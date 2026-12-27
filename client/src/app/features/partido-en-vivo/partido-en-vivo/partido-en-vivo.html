@@ -17,9 +17,11 @@
     </div>
   </div>
 
-  <div class="mini-campo">
-    <div class="balon" [class]="'zona-' + zonaBalon">⚽</div>
-  </div>
+  <app-campo-en-vivo
+  [eventos]="live.eventosMostrados()"
+  [finalizado]="live.finalizado()"
+  [enDescanso]="live.enDescanso()"
+  [esLocal]="true" />
 
   <div class="feed-comentarios">
     <div *ngFor="let evento of live.eventosMostrados().slice().reverse()" class="evento-item">

@@ -4,10 +4,11 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../auth/auth';
 import { PartidoLive } from '../../../shared/partido-live';
 import { NotificacionService } from '../../../shared/notificaciones';
+import { CampoEnVivo } from '../../../shared/campo-en-vivo/campo-en-vivo';
 
 @Component({
   selector: 'app-partido-en-vivo',
-  imports: [CommonModule],
+  imports: [CommonModule, CampoEnVivo],
   templateUrl: './partido-en-vivo.html',
   styleUrl: './partido-en-vivo.css',
 })
