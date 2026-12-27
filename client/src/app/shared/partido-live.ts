@@ -122,7 +122,7 @@ export class PartidoLive {
         this.detener();
         this.finalizado.set(true);
       }
-    }, 400);
+    }, 700);
   }
 
   continuarSegundaParte(): void { // ← nuevo

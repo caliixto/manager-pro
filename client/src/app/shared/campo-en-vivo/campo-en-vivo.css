@@ -1,0 +1,44 @@
+:host { display: block; }
+
+.campo-card { position: relative; width: 100%; }
+.campo-svg { width: 100%; height: auto; display: block; }
+
+.cesped { fill: #2f7d3a; }
+.linea { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 2.5; }
+.punto { fill: rgba(255, 255, 255, 0.85); }
+.porteria { fill: rgba(255, 255, 255, 0.15); stroke: #fff; stroke-width: 2; }
+
+/* SIN transition: el motor mueve las fichas 60 veces por segundo */
+.ficha { transform-box: fill-box; }
+.chapa { fill: #d63a3a; stroke: #fff; stroke-width: 2; }
+.ficha.rival .chapa { fill: #2f5fd6; }
+.ficha.expulsado { opacity: 0.25; }
+
+.num {
+  fill: #fff;
+  font: 700 14px sans-serif;
+  pointer-events: none;
+}
+.nombre {
+  fill: #fff;
+  font: 600 12px sans-serif;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.65);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+
+.balon { fill: #fff; stroke: #111; stroke-width: 2; }
+
+.aviso {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.78);
+  color: #fff;
+  padding: 6px 18px;
+  border-radius: 20px;
+  font-weight: 700;
+  pointer-events: none;
+}

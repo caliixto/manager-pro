@@ -1,24 +1,8 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { FORMACIONES } from '../formaciones';
 import { TacticaService } from '../tactica';
+import { Ancla, Guion, MotorPartido, Rol, W, H } from '../motor-partido';
 
-const W = 1050;
-const H = 680;
-
-interface Ficha {
-  id: string;
-  equipo: 'propio' | 'rival';
-  numero: number;
-  nombre: string;
-  etiqueta: string;
-  posicion: string;
-  baseX: number;
-  baseY: number;
-  x: number;
-  y: number;
-  tarjeta: 'amarilla' | 'roja' | null;
-  expulsado: boolean;
-}
 
 export interface EventoVivo {
   minuto: number;
@@ -27,9 +11,19 @@ export interface EventoVivo {
   equipo: string;
 }
 
-const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
-const azar = (n: number) => (Math.random() - 0.5) * n;
-const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+export interface FichaVista {
+  id: number;
+  propio: boolean;
+  numero: number;
+  etiqueta: string;
+  x: number;
+  y: number;
+  tarjeta: 'amarilla' | 'roja' | null;
+  fuera: boolean;
+}
+
+const PASO = 1 / 60;      // paso fijo de simulación (segundos)
+const MAX_FRAME = 0.1;    // si la pestaña estuvo oculta, no recuperamos más de esto
 
 @Component({
   selector: 'app-campo-en-vivo',
@@ -41,19 +35,30 @@ export class CampoEnVivo {
   eventos = input<EventoVivo[]>([]);
   finalizado = input(false);
   enDescanso = input(false);
-  esLocal = input(true);          // true: tu equipo a la izquierda, atacando hacia la derecha
+  esLocal = input(true);
 
-  fichas = signal<Ficha[]>([]);
+  readonly W = W;
+  readonly H = H;
+
+  fichas = signal<FichaVista[]>([]);
   balon = signal({ x: W / 2, y: H / 2 });
   aviso = signal<string | null>(null);
 
-  private posesion: 'propio' | 'rival' = 'propio';
-  private timers: ReturnType<typeof setTimeout>[] = [];
-  private intervalo: ReturnType<typeof setInterval> | null = null;
+  private motor: MotorPartido | null = null;
+  private meta: { etiqueta: string; numero: number; propio: boolean }[] = [];
+  private tarjetas = new Map<number, 'amarilla' | 'roja'>();
+  private nombres = new Map<string, number>();     // nombre del jugador propio -> id de motor
+  private raf = 0;
+  private ultimo = 0;
+  private acumulado = 0;
   private procesados = 0;
-  private ocupadoHasta = 0;
-  private cola: EventoVivo[] = [];
-  private animando = false;
+  private timerAviso: ReturnType<typeof setTimeout> | null = null;
+  private cola: ({ tipo: Guion['tipo']; equipo: 0 | 1; tirador: number | null; texto: string }
+                | { tipo: 'tarjeta'; color: 'amarilla' | 'roja'; equipo: 0 | 1; ofensor: number | null; texto: string })[] = [];
+  private tarjetasPendientes: { color: 'amarilla' | 'roja'; texto: string }[] = [];
+  private descansoPrevio = false;
+  private propioEsEq0 = true;
+  private textoPendiente: string[] = [];
 
   constructor(private tactica: TacticaService) {
     inject(DestroyRef).onDestroy(() => this.parar());
@@ -67,199 +72,162 @@ export class CampoEnVivo {
       const evs = this.eventos();
       untracked(() => this.procesarEventos(evs));
     });
-
-    effect(() => {
-      if (this.finalizado()) untracked(() => this.pararAmbiente());
-    });
   }
 
   // ---------- Montaje ----------
-  private iniciar(alineacion: any[], formacion: string) {
+  private anclas(formacion: string): Ancla[] {
     const slots = FORMACIONES[formacion] ?? FORMACIONES['4-3-3'];
-    const slotsRival = FORMACIONES['4-4-2'] ?? slots;
-
-    const propios = slots.map((s, i) => this.crearFicha('propio', i, s, alineacion[i]));
-    const rivales = slotsRival.map((s, i) => this.crearFicha('rival', i, s, null));
-    this.fichas.set([...propios, ...rivales]);
-
-    this.procesados = this.eventos().length;   // lo que ya pasó antes de cargar no se reproduce
-    if (!this.finalizado()) this.intervalo = setInterval(() => this.tick(), 700);
-  }
-
-  private ataqueDerecha(equipo: 'propio' | 'rival'): boolean {
-    return (equipo === 'propio') === this.esLocal();
-  }
-
-  private crearFicha(equipo: 'propio' | 'rival', i: number,
-                     slot: { top: number; left: number; posicion: string }, jugador: any): Ficha {
-    let x = slot.posicion === 'POR' ? 70 : 40 + (1 - slot.top / 100) * 460;
-    const y = 45 + (slot.left / 100) * 590;
-    if (!this.ataqueDerecha(equipo)) x = W - x;
-
-    const nombre: string = jugador?.nombre ?? (equipo === 'rival' ? 'Rival' : '');
-    const partes = nombre.split(' ');
-    const etiqueta = equipo === 'rival' ? '' : (partes.length > 1 ? partes[partes.length - 1] : nombre);
-
-    return {
-      id: `${equipo}-${i}`, equipo, numero: i + 1, nombre, etiqueta,
-      posicion: slot.posicion, baseX: x, baseY: y, x, y, tarjeta: null, expulsado: false,
-    };
-  }
-
-  // ---------- Movimiento de fondo (entre eventos) ----------
-  private tick() {
-    if (this.enDescanso()) return;
-    if (Date.now() < this.ocupadoHasta) return;
-    if (Math.random() < 0.28) this.posesion = this.posesion === 'propio' ? 'rival' : 'propio';
-
-    const eq = this.posesion;
-    const der = this.ataqueDerecha(eq);
-    const b = this.balon();
-
-    const candidatos = this.fichas().filter(f => f.equipo === eq && !f.expulsado && f.posicion !== 'POR');
-    if (!candidatos.length) return;
-
-    const cercanos = [...candidatos].sort((a, c) => dist(a, b) - dist(c, b)).slice(0, 4);
-    const adelantado = [...cercanos].sort((a, c) => (der ? c.x - a.x : a.x - c.x))[0];
-    const elegido = Math.random() < 0.55
-      ? adelantado
-      : cercanos[Math.floor(Math.random() * cercanos.length)];
-
-    this.basculear({ x: elegido.x, y: elegido.y });
-    const nuevo = this.fichas().find(f => f.id === elegido.id) ?? elegido;
-    this.balon.set({ x: nuevo.x, y: nuevo.y });
-  }
-
-  private basculear(objetivo: { x: number; y: number }) {
-    const sx = (objetivo.x - W / 2) * 0.22;
-    const sy = (objetivo.y - H / 2) * 0.2;
-
-    this.fichas.update(fs => fs.map(f => {
-      if (f.expulsado) return f;
-      if (f.posicion === 'POR') {
-        return { ...f, y: clamp(f.baseY + sy * 0.3, 250, 430) };
-      }
-      return {
-        ...f,
-        x: clamp(f.baseX + sx + azar(30), 45, W - 45),
-        y: clamp(f.baseY + sy + azar(30), 40, H - 40),
-      };
+    return slots.map(s => ({
+      rol: s.posicion as Rol,
+      u: s.posicion === 'POR' ? 0.03 : 0.05 + (1 - s.top / 100) * 0.5,
+      v: s.left / 100,
     }));
   }
 
-  // ---------- Eventos reales del partido (en cola) ----------
-  private procesarEventos(evs: EventoVivo[]) {
-    if (this.fichas().length === 0) return;
-    if (evs.length < this.procesados) this.procesados = evs.length;
+  private iniciar(alineacion: any[], formacion: string) {
+    const propias = this.anclas(formacion);
+    const rivales = this.anclas('4-4-2');
 
+    // el motor siempre trata al equipo 0 como el que ataca hacia la derecha
+    const propioEsEq0 = this.esLocal();
+    this.propioEsEq0 = propioEsEq0;
+    this.motor = propioEsEq0
+      ? new MotorPartido(propias, rivales)
+      : new MotorPartido(rivales, propias);
+
+    const idPropio = (i: number) => (propioEsEq0 ? 0 : 11) + i;
+    this.meta = [];
+    for (let i = 0; i < 22; i++) this.meta.push({ etiqueta: '', numero: 0, propio: false });
+
+    propias.forEach((_, i) => {
+      const nombre: string = alineacion[i]?.nombre ?? '';
+      const partes = nombre.split(' ');
+      this.meta[idPropio(i)] = {
+        etiqueta: partes.length > 1 ? partes[partes.length - 1] : nombre,
+        numero: i + 1,
+        propio: true,
+      };
+      if (nombre) this.nombres.set(nombre, idPropio(i));
+    });
+    const idRival = (i: number) => (propioEsEq0 ? 11 : 0) + i;
+    rivales.forEach((_, i) => {
+      this.meta[idRival(i)] = { etiqueta: '', numero: i + 1, propio: false };
+    });
+
+    // el aviso de gol sale cuando el balón entra, no cuando llega el evento
+    this.motor.alResolver = g => {
+      const texto = this.textoPendiente.shift();
+      if (g.tipo === 'gol' && texto) this.mostrarAviso(texto);
+    };
+
+    // la tarjeta aparece cuando el árbitro para el juego tras la falta
+    this.motor.alFalta = (ofensorId: number) => {
+      const t = this.tarjetasPendientes.shift();
+      if (!t) return;
+      this.tarjetas.set(ofensorId, t.color);
+      if (t.color === 'roja') this.motor!.expulsar(ofensorId);
+      this.mostrarAviso(t.texto);
+    };
+
+    // lo que ya había ocurrido antes de montar el campo no se reproduce
+    this.procesados = this.eventos().length;
+
+    this.publicar();
+    this.ultimo = 0;
+    this.raf = requestAnimationFrame(t => this.bucle(t));
+  }
+
+  private parar() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    if (this.timerAviso) clearTimeout(this.timerAviso);
+  }
+
+  // ---------- Bucle ----------
+  private bucle(t: number) {
+    this.raf = requestAnimationFrame(x => this.bucle(x));
+    if (!this.motor) return;
+
+    const dt = this.ultimo ? Math.min((t - this.ultimo) / 1000, MAX_FRAME) : 0;
+    this.ultimo = t;
+
+    // las jugadas pendientes se sirven de una en una
+    if (!this.motor.ocupado && this.cola.length) {
+      const c = this.cola.shift()!;
+      if (c.tipo === 'tarjeta') {
+        if (this.motor.dirigirFalta(c.equipo, c.ofensor)) this.tarjetasPendientes.push({ color: c.color, texto: c.texto });
+      } else if (this.motor.dirigir(c.tipo, c.equipo, c.tirador)) {
+        this.textoPendiente.push(c.texto);
+      }
+    }
+
+    // descanso: todos a su sitio y saque de centro del otro equipo al volver
+    const descanso = this.enDescanso();
+    if (descanso && !this.descansoPrevio) this.motor.prepararSaque(1, 9999);
+    if (!descanso && this.descansoPrevio) this.motor.reanudar(2.5);
+    this.descansoPrevio = descanso;
+
+    // al terminar el partido se deja acabar la jugada en curso
+    const acabado = this.finalizado() && !this.motor.ocupado && this.cola.length === 0;
+    const pausado = this.enDescanso() || acabado;
+    if (!pausado) {
+      this.acumulado += dt;
+      while (this.acumulado >= PASO) {
+        this.motor.step(PASO);
+        this.acumulado -= PASO;
+      }
+    }
+    this.publicar();
+  }
+
+  private publicar() {
+    const m = this.motor;
+    if (!m) return;
+    this.fichas.set(m.jugadores.map(j => ({
+      id: j.id,
+      propio: this.meta[j.id].propio,
+      numero: this.meta[j.id].numero,
+      etiqueta: this.meta[j.id].etiqueta,
+      x: j.x,
+      y: j.y,
+      tarjeta: this.tarjetas.get(j.id) ?? null,
+      fuera: j.fuera,
+    })));
+    this.balon.set({ x: m.balon.x, y: m.balon.y });
+  }
+
+  // ---------- Eventos del servidor ----------
+  private procesarEventos(evs: EventoVivo[]) {
+    if (!this.motor) return;
+    if (evs.length < this.procesados) this.procesados = evs.length;
     const nuevos = evs.slice(this.procesados);
     this.procesados = evs.length;
-    this.cola.push(...nuevos);
-    this.siguiente();
-  }
 
-  private siguiente() {
-    if (this.animando) return;
-
-    // si se acumulan, descartamos el relleno (paradas y remates fuera) para no ir con retraso
-    if (this.cola.length > 3) {
-      this.cola = this.cola.filter(e => e.tipo !== 'parada' && e.tipo !== 'remate_fuera');
+    for (const ev of nuevos) {
+            if (ev.tipo === 'amarilla' || ev.tipo === 'roja') {
+        const propio = ev.equipo !== 'rival';
+        const eq = (propio === this.propioEsEq0 ? 0 : 1) as 0 | 1;
+        this.cola.push({
+          tipo: 'tarjeta', color: ev.tipo, equipo: eq,
+          ofensor: propio ? (this.nombres.get(ev.jugador) ?? null) : null,
+          texto: `${ev.tipo === 'roja' ? '🟥' : '🟨'} ${ev.jugador}`,
+        });
+      } else if (ev.tipo === 'gol' || ev.tipo === 'parada' || ev.tipo === 'remate_fuera') {
+        const propio = ev.equipo !== 'rival';
+        const eq = (propio === this.propioEsEq0 ? 0 : 1) as 0 | 1;
+        // si el que remata no es de tu equipo, el motor elige un delantero
+        const tirador = propio ? (this.nombres.get(ev.jugador) ?? null) : null;
+        this.cola.push({ tipo: ev.tipo, equipo: eq, tirador, texto: `⚽ ¡GOL! ${ev.jugador}` });
+      }
     }
 
-    const ev = this.cola.shift();
-    if (!ev) return;
-
-    this.animando = true;
-    const duracion = this.animar(ev);
-    this.timers.push(setTimeout(() => {
-      this.animando = false;
-      this.siguiente();
-    }, duracion));
-  }
-
-  // Devuelve lo que dura la animación, en milisegundos
-  private animar(ev: EventoVivo): number {
-    if (ev.tipo === 'amarilla' || ev.tipo === 'roja') {
-      this.mostrarTarjeta(ev);
-      return 300;
-    }
-
-    const eq: 'propio' | 'rival' = ev.equipo === 'rival' ? 'rival' : 'propio';
-    const contrario = eq === 'propio' ? 'rival' : 'propio';
-    const golX = this.ataqueDerecha(eq) ? W - 18 : 18;
-    const fs = this.fichas();
-
-    const atacantes = fs.filter(f => f.equipo === eq && !f.expulsado && (f.posicion === 'DEL' || f.posicion === 'CEN'));
-    const tirador = fs.find(f => f.equipo === eq && f.nombre === ev.jugador)
-      ?? atacantes[Math.floor(Math.random() * atacantes.length)];
-    if (!tirador) return 0;
-    const portero = fs.find(f => f.equipo === contrario && f.posicion === 'POR');
-
-    const pasos: (() => void)[] = [() => {
-      this.basculear({ x: tirador.x, y: tirador.y });
-      this.balon.set({ x: tirador.x, y: tirador.y });
-    }];
-
-    if (ev.tipo === 'gol') {
-      pasos.push(() => this.balon.set({ x: golX, y: H / 2 + azar(60) }));
-      pasos.push(() => this.mostrarAviso(`⚽ ¡GOL! ${eq === 'propio' ? ev.jugador : 'del rival'} (${ev.minuto}')`));
-    } else if (ev.tipo === 'parada' && portero) {
-      pasos.push(() => this.balon.set({ x: portero.x, y: portero.y }));
-    } else if (ev.tipo === 'remate_fuera') {
-      const lado = Math.random() < 0.5 ? -1 : 1;
-      pasos.push(() => this.balon.set({ x: golX, y: clamp(H / 2 + lado * (130 + Math.random() * 60), 30, H - 30) }));
-    } else {
-      return 0;
-    }
-
-    const ms = 350;
-    const total = pasos.length * ms + (ev.tipo === 'gol' ? 1500 : 500);
-    this.ocupadoHasta = Date.now() + total;
-    this.posesion = ev.tipo === 'gol' ? contrario : eq;
-    pasos.forEach((p, i) => this.timers.push(setTimeout(p, i * ms)));
-
-    if (ev.tipo === 'gol') {
-      this.timers.push(setTimeout(() => {
-        this.balon.set({ x: W / 2, y: H / 2 });
-        this.fichas.update(fs2 => fs2.map(f => f.expulsado ? f : { ...f, x: f.baseX, y: f.baseY }));
-      }, total - 100));
-    }
-
-    return total;
-  }
-
-  private mostrarTarjeta(ev: EventoVivo) {
-    const eq: 'propio' | 'rival' = ev.equipo === 'rival' ? 'rival' : 'propio';
-    const ficha = this.fichas().find(f => f.equipo === eq && f.nombre === ev.jugador);
-    if (!ficha) return;
-
-    const roja = ev.tipo === 'roja';
-    this.fichas.update(fs => fs.map(f =>
-      f.id === ficha.id ? { ...f, tarjeta: roja ? 'roja' : 'amarilla', expulsado: roja } : f));
-
-    if (!roja) {
-      this.timers.push(setTimeout(() => {
-        this.fichas.update(fs => fs.map(f => f.id === ficha.id ? { ...f, tarjeta: null } : f));
-      }, 3000));
-    }
+    // si se acumulan, el relleno (paradas y remates fuera) se descarta; los goles nunca
+    if (this.cola.length > 2) this.cola = this.cola.filter(c => c.tipo === 'gol' || c.tipo === 'tarjeta');
   }
 
   private mostrarAviso(texto: string) {
     this.aviso.set(texto);
-    this.timers.push(setTimeout(() => this.aviso.set(null), 2500));
-  }
-
-  // ---------- Limpieza ----------
-  private pararAmbiente() {
-    if (this.intervalo) {
-      clearInterval(this.intervalo);
-      this.intervalo = null;
-    }
-  }
-
-  private parar() {
-    this.pararAmbiente();
-    this.timers.forEach(clearTimeout);
-    this.timers = [];
+    if (this.timerAviso) clearTimeout(this.timerAviso);
+    this.timerAviso = setTimeout(() => this.aviso.set(null), 2500);
   }
 }
