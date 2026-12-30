@@ -26,9 +26,6 @@
     flex-direction: column;
   }
 
-  app-sidebar {
-    display: none;
-  }
 
   .app-content {
     margin-left: 0;
