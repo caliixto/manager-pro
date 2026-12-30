@@ -38,6 +38,8 @@ export class CampoEnVivo {
   eventos = input<EventoVivo[]>([]);
   finalizado = input(false);
   enDescanso = input(false);
+  /** true cuando el partido ya ha terminado del todo (tras el pitido final). */
+  detener = input(false);
   esLocal = input(true);
 
   /** Nombres de los clubs: de ahí salen los colores de las fichas. */
@@ -198,7 +200,7 @@ export class CampoEnVivo {
     this.descansoPrevio = descanso;
 
     // al terminar el partido se deja acabar la jugada en curso
-    const acabado = this.finalizado() && !this.motor.jugadaEnCurso && this.cola.length === 0;
+    const acabado = this.detener() && !this.motor.jugadaEnCurso && this.cola.length === 0;
     const pausado = this.enDescanso() || acabado;
     if (!pausado) {
       // tras el pitido final, las jugadas que quedan se juegan más deprisa

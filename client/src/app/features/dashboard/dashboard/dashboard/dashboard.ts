@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { AuthService } from '../../../auth/auth';
 import { Router, RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
@@ -34,6 +34,33 @@ export class Dashboard {
   ultimoResultadoSimulado = signal<string | null>(null);
   errorSimulacion = signal<string | null>(null);
   sinAlineacionGuardada = signal(false);
+  plantilla = signal<Jugador[]>([]);
+
+  resumenConvocatoria = computed(() => {
+    const partido = this.proximoPartido();
+    const ids = new Set(
+      (partido?.convocados ?? []).map((c: any) => (typeof c === 'string' ? c : c?._id))
+    );
+    const noDisponible = (j: any) =>
+      !!j.sancionado || !!j.lesionado || (j.resistencia ?? 100) < 40;
+
+    const convocados = this.plantilla().filter(j => ids.has(j._id));
+    const porPosicion = { POR: 0, DEF: 0, CEN: 0, DEL: 0 };
+    convocados.forEach(j => {
+      if (j.posicion in porPosicion) porPosicion[j.posicion as keyof typeof porPosicion]++;
+    });
+
+    const titulares = this.playersEnCampo()
+      .map(p => p.jugador)
+      .filter((j): j is Jugador => !!j);
+
+    return {
+      total: convocados.length,
+      porPosicion,
+      convocadosNoDisponibles: convocados.filter(noDisponible).length,
+      titularesNoDisponibles: titulares.filter(noDisponible).length,
+    };
+  });
 
   constructor(private authService: AuthService, private router: Router, 
     private partido:PartidoService, private jugador:JugadorService, 
@@ -82,6 +109,7 @@ export class Dashboard {
     this.jugador.listar().subscribe({
     next: (response) => {
       this.totalJugadores.set(response.jugadores.length);
+      this.plantilla.set(response.jugadores);
     },
     error: (err) => console.error(err)
   });

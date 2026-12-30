@@ -3,40 +3,115 @@
   <div class="convocatoria-header">
     <a class="back-link" (click)="volver()">← Volver</a>
     <h1>Convocatoria vs. {{ rival() }}</h1>
-    <p class="convocatoria-subtitle">
-      {{ convocadosCount() }} / {{ jugadores().length }} convocados 
-      (mínimo {{ minimoConvocados }})
-    </p>
   </div>
 
-  <div class="convocatoria-list" *ngIf="!loading()">
-    <div class="jugador-row" *ngFor="let jugador of jugadores()" [routerLink]="['/jugador', jugador._id]">
-      
-      <input 
-        type="checkbox" 
-        class="jugador-checkbox"
-        [checked]="jugador.convocado"
-        [disabled]="jugador.lesionado || jugador.sancionado"
-        (click)="toggleConvocado(jugador, $event)"
-      >
+  <ng-container *ngIf="!loading()">
 
-      <div class="jugador-avatar" *ngIf="!jugador.foto">{{ getIniciales(jugador.nombre) }}</div>
-      <img *ngIf="jugador.foto" [src]="jugador.foto" class="jugador-avatar-img">
-      
-      <div class="jugador-info">
-        <span class="jugador-nombre">{{ jugador.nombre }}</span>
-        <span class="jugador-posicion">{{ jugador.posicion }}</span>
+    <!-- Resumen -->
+    <section class="resumen">
+      <div class="resumen-top">
+        <div class="resumen-cifra">
+          <span class="resumen-num">{{ convocadosCount() }}</span>
+          <span class="resumen-de">de {{ jugadores().length }} · mínimo {{ minimoConvocados }}</span>
+        </div>
+
+        <div class="resumen-estado resumen-estado--ok" *ngIf="faltan() === 0">
+          <i class="pi pi-check-circle"></i> Convocatoria válida
+        </div>
+        <div class="resumen-estado resumen-estado--alerta" *ngIf="faltan() > 0">
+          <i class="pi pi-exclamation-triangle"></i>
+          Faltan {{ faltan() }} para el mínimo
+        </div>
       </div>
 
-      <span class="estado-badge" [class]="getEstadoClase(jugador)">
-        {{ getEstadoTexto(jugador) }}
-      </span>
+      <div class="barra">
+        <div class="barra-fill" [class.barra-fill--alerta]="faltan() > 0" [style.width.%]="progreso()"></div>
+        <div class="barra-minimo" [style.left.%]="marcaMinimo()" title="Mínimo"></div>
+      </div>
+
+      <div class="resumen-chips">
+        <span class="chip"><b>{{ porPosicion()['POR'] }}</b> POR</span>
+        <span class="chip"><b>{{ porPosicion()['DEF'] }}</b> DEF</span>
+        <span class="chip"><b>{{ porPosicion()['CEN'] }}</b> CEN</span>
+        <span class="chip"><b>{{ porPosicion()['DEL'] }}</b> DEL</span>
+      </div>
+
+      <p class="resumen-aviso" *ngIf="noDisponibles() > 0">
+        {{ noDisponibles() }} jugador{{ noDisponibles() > 1 ? 'es' : '' }} no disponible{{ noDisponibles() > 1 ? 's' : '' }} (lesión o sanción)
+      </p>
+      <p class="resumen-aviso resumen-aviso--cansados" *ngIf="cansadosConvocados() > 0">
+        {{ cansadosConvocados() }} convocado{{ cansadosConvocados() > 1 ? 's' : '' }} con poca energía: no podrán ser titulares
+      </p>
+    </section>
+
+    <!-- Filtros -->
+    <div class="filtros">
+      <button
+        *ngFor="let f of filtros"
+        class="filtro-btn"
+        [class.filtro-btn--activo]="filtro() === f"
+        (click)="setFiltro(f)">
+        {{ f === 'TODOS' ? 'Todos' : f }}
+      </button>
     </div>
-  </div>
+
+    <!-- Jugadores agrupados por posición -->
+    <section class="grupo" *ngFor="let g of grupos()">
+      <h2 class="grupo-titulo">{{ g.nombre }} <span>{{ g.jugadores.length }}</span></h2>
+
+      <div class="grupo-lista">
+        <div
+          class="jugador-row"
+          *ngFor="let jugador of g.jugadores"
+          [class.jugador-row--convocado]="jugador.convocado"
+          [class.jugador-row--fuera]="!jugador.convocado"
+          [class.jugador-row--bloqueado]="jugador.lesionado || jugador.sancionado"
+          (click)="toggleConvocado(jugador, $event)">
+
+          <input
+            type="checkbox"
+            class="jugador-checkbox"
+            [checked]="jugador.convocado"
+            [disabled]="jugador.lesionado || jugador.sancionado"
+            (click)="toggleConvocado(jugador, $event)"
+          >
+
+          <div class="jugador-avatar" *ngIf="!jugador.foto">{{ getIniciales(jugador.nombre) }}</div>
+          <img *ngIf="jugador.foto" [src]="jugador.foto" class="jugador-avatar-img" [alt]="jugador.nombre">
+
+          <div class="jugador-info">
+            <span class="jugador-nombre">{{ jugador.nombre }}</span>
+            <div class="jugador-linea">
+              <span class="jugador-posicion">{{ jugador.posicion }}</span>
+              <div class="energia" *ngIf="jugador.resistencia !== undefined">
+                <div class="energia-barra">
+                  <div class="energia-fill"
+                       [class]="'energia-fill ' + claseEnergia(jugador.resistencia)"
+                       [style.width.%]="jugador.resistencia"></div>
+                </div>
+                <span class="energia-num" [class]="'energia-num ' + claseEnergia(jugador.resistencia)">{{ jugador.resistencia }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <span class="estado-badge" [class]="'estado-badge ' + getEstadoClase(jugador)">
+            {{ getEstadoTexto(jugador) }}
+          </span>
+
+          <a class="ver-ficha" [routerLink]="['/jugador', jugador._id]" (click)="$event.stopPropagation()" title="Ver ficha">
+            <i class="pi pi-eye"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </ng-container>
 
   <div class="convocatoria-footer" *ngIf="!loading()">
-    <p *ngIf="mensajeGuardado()" class="mensaje-guardado">{{ mensajeGuardado() }}</p>
-    <button class="btn-guardar-convocatoria" (click)="guardarConvocatoria()" [disabled]="guardando()">
+    <p *ngIf="mensajeGuardado()" class="mensaje-guardado" [class.mensaje-guardado--error]="faltan() > 0 && mensajeGuardado().startsWith('Necesitas')">
+      {{ mensajeGuardado() }}
+    </p>
+    <button class="btn-guardar-convocatoria" (click)="guardarConvocatoria()" [disabled]="guardando() || faltan() > 0">
       {{ guardando() ? 'Guardando...' : 'Guardar convocatoria' }}
     </button>
   </div>

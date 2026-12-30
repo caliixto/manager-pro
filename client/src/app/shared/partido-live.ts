@@ -140,16 +140,29 @@ export class PartidoLive {
     return this.revelados.size >= this.eventosAnunciados().length;
   }
 
+  // Cuando todo está enseñado, la parte NO termina de golpe: el juego sigue unos segundos
+  // para que el pitido no llegue siempre justo después de un tiro.
+  private cierreProgramado = false;
+
   private comprobarCierres(): void {
-    if (!this.todoRevelado()) return;
-    if (this.descansoPendiente) {
-      this.descansoPendiente = false;
-      this.enDescanso.set(true);
-    }
-    if (this.relojTerminado() && !this.finalizado()) {
-      this.finalizado.set(true);
-      if (this.vigilante) { clearInterval(this.vigilante); this.vigilante = null; }
-    }
+    if (!this.todoRevelado() || this.cierreProgramado) return;
+    const pideDescanso = this.descansoPendiente;
+    const pideFin = this.relojTerminado() && !this.finalizado();
+    if (!pideDescanso && !pideFin) return;
+
+    this.cierreProgramado = true;
+    setTimeout(() => {
+      this.cierreProgramado = false;
+      if (!this.todoRevelado()) { this.comprobarCierres(); return; }
+      if (this.descansoPendiente) {
+        this.descansoPendiente = false;
+        this.enDescanso.set(true);
+      }
+      if (this.relojTerminado() && !this.finalizado()) {
+        this.finalizado.set(true);
+        if (this.vigilante) { clearInterval(this.vigilante); this.vigilante = null; }
+      }
+    }, 3000 + Math.random() * 2500);
   }
 
   // Red de seguridad: si el campo no confirma un evento en 90 s, se enseña igualmente.

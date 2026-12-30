@@ -3,7 +3,7 @@
 }
 
 .convocatoria-header {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.25rem;
 }
 
 .back-link {
@@ -12,6 +12,7 @@
   font-size: 0.85rem;
   display: inline-block;
   margin-bottom: 0.75rem;
+  cursor: pointer;
 }
 
 .back-link:hover {
@@ -24,74 +25,316 @@
   margin: 0;
 }
 
-.convocatoria-subtitle {
-  color: var(--text-color-secondary);
-  font-size: 0.85rem;
-  margin: 0.25rem 0 0 0;
-}
-
-.convocatoria-list {
+/* ---------- Resumen ---------- */
+.resumen {
   background-color: var(--color-header);
   border: 1px solid var(--color-border);
   border-radius: 12px;
-  overflow: hidden;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.resumen-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.resumen-cifra {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.resumen-num {
+  color: #fff;
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.resumen-de {
+  color: var(--text-color-secondary);
+  font-size: 0.85rem;
+}
+
+.resumen-estado {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.resumen-estado--ok { color: var(--color-accent); }
+.resumen-estado--alerta { color: #ef4444; }
+
+.barra {
+  position: relative;
+  height: 8px;
+  background-color: var(--color-principal);
+  border-radius: 4px;
+  margin-bottom: 1rem;
+}
+
+.barra-fill {
+  height: 100%;
+  background-color: var(--color-accent);
+  border-radius: 4px;
+  transition: width 0.25s ease;
+}
+
+.barra-fill--alerta {
+  background-color: #ef4444;
+}
+
+.barra-minimo {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  background-color: #fff;
+  opacity: 0.7;
+  border-radius: 1px;
+}
+
+.resumen-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  background-color: var(--color-principal);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.78rem;
+  color: var(--text-color-secondary);
+}
+
+.chip b {
+  color: #fff;
+  font-size: 1rem;
+}
+
+.resumen-aviso {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #eab308;
+}
+
+.resumen-aviso--cansados {
+  color: #f97316;
+  margin-top: 0.3rem;
+}
+
+/* ---------- Filtros ---------- */
+.filtros {
+  display: inline-flex;
+  gap: 0.25rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  padding: 0.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.filtro-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-color-secondary);
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filtro-btn:hover {
+  color: #fff;
+}
+
+.filtro-btn--activo {
+  background: var(--color-accent);
+  color: #0a0a0a;
+}
+
+/* ---------- Grupos y jugadores ---------- */
+.grupo {
+  margin-bottom: 1.5rem;
+}
+
+.grupo-titulo {
+  color: var(--text-color-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 0.6rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.grupo-titulo span {
+  background: var(--color-principal);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 0 0.5rem;
+  font-size: 0.7rem;
+  color: #fff;
+}
+
+.grupo-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 0.6rem;
 }
 
 .jugador-row {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 0.85rem 1.25rem;
-  border-bottom: 1px solid var(--color-border);
+  gap: 0.8rem;
+  padding: 0.7rem 0.9rem;
+  background-color: var(--color-header);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
   cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s, opacity 0.15s;
 }
 
-.jugador-row:last-child {
-  border-bottom: none;
+.jugador-row--convocado {
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.jugador-row--fuera {
+  opacity: 0.6;
+}
+
+.jugador-row--bloqueado {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.jugador-row:hover:not(.jugador-row--bloqueado) {
+  border-color: var(--color-accent);
+}
+
+.jugador-checkbox {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+  accent-color: #22c55e;
+}
+
+.jugador-checkbox:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
 .jugador-avatar {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
   border-radius: 50%;
   background-color: var(--color-accent);
   color: #0e0e0e;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
 .jugador-avatar-img {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
   border-radius: 50%;
   object-fit: cover;
 }
 
 .jugador-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 0.2rem;
 }
 
 .jugador-nombre {
   color: #fff;
   font-weight: 600;
   font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jugador-linea {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .jugador-posicion {
   color: var(--text-color-secondary);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
+/* Energía */
+.energia {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.energia-barra {
+  flex: 1;
+  max-width: 90px;
+  height: 5px;
+  background-color: var(--color-principal);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.energia-fill {
+  height: 100%;
+  border-radius: 3px;
+}
+
+.energia-fill.verde { background-color: #22c55e; }
+.energia-fill.naranja { background-color: #f97316; }
+.energia-fill.roja { background-color: #ef4444; }
+
+.energia-num {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.energia-num.verde { color: #22c55e; }
+.energia-num.naranja { color: #f97316; }
+.energia-num.roja { color: #ef4444; }
+
+/* Estado */
 .estado-badge {
-  font-size: 0.75rem;
+  flex-shrink: 0;
+  font-size: 0.7rem;
   font-weight: 600;
-  padding: 0.3rem 0.8rem;
+  padding: 0.25rem 0.6rem;
   border-radius: 8px;
+  white-space: nowrap;
 }
 
 .estado-badge.convocado {
@@ -109,9 +352,26 @@
   color: #eab308;
 }
 
+.estado-badge.cansado {
+  background-color: rgba(249, 115, 22, 0.15);
+  color: #f97316;
+}
+
 .estado-badge.no-convocado {
   background-color: var(--color-principal);
   color: var(--text-color-secondary);
+}
+
+.ver-ficha {
+  flex-shrink: 0;
+  color: var(--text-color-secondary);
+  font-size: 0.95rem;
+  padding: 0.3rem;
+  text-decoration: none;
+}
+
+.ver-ficha:hover {
+  color: var(--color-accent);
 }
 
 .loading-state,
@@ -121,38 +381,33 @@
   color: var(--text-color-secondary);
 }
 
-.jugador-checkbox {
-  width: 20px;
-  height: 20px;
-  cursor: pointer;
-  accent-color: #22c55e;
-}
-
-.jugador-checkbox:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
+/* ---------- Pie ---------- */
 .convocatoria-footer {
   position: sticky;
   bottom: 0;
   background: #1a1e21;
   padding: 16px;
-  border-top: 1px solid rgba(255,255,255,0.1);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  z-index: 5;
 }
 
 .mensaje-guardado {
+  margin: 0;
   font-size: 13px;
   color: #22c55e;
 }
 
+.mensaje-guardado--error {
+  color: #ef4444;
+}
+
 .btn-guardar-convocatoria {
   background: #22c55e;
-  color: white;
+  color: #0a0a0a;
   border: none;
   border-radius: 8px;
   padding: 12px 32px;
@@ -163,6 +418,61 @@
 }
 
 .btn-guardar-convocatoria:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* ---------- Móvil ---------- */
+@media (max-width: 768px) {
+  .convocatoria-page {
+    padding: 0;
+  }
+
+  .convocatoria-header h1 {
+    font-size: 1.2rem;
+  }
+
+  .resumen {
+    padding: 1rem;
+  }
+
+  .resumen-num {
+    font-size: 1.9rem;
+  }
+
+  .filtros {
+    display: flex;
+    width: 100%;
+  }
+
+  .filtro-btn {
+    flex: 1;
+    padding: 0.5rem 0.2rem;
+  }
+
+  .grupo-lista {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jugador-row {
+    gap: 0.6rem;
+    padding: 0.6rem 0.7rem;
+  }
+
+  .jugador-avatar,
+  .jugador-avatar-img {
+    width: 38px;
+    height: 38px;
+  }
+
+  .estado-badge {
+    font-size: 0.65rem;
+    padding: 0.2rem 0.45rem;
+  }
+
+  /* El pie queda por encima de la barra de navegación de abajo */
+  .convocatoria-footer {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    margin: 0 -1rem;
+  }
 }

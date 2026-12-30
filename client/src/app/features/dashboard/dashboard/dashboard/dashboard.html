@@ -39,11 +39,31 @@
             </div>
 
             <div class="progress-bar">
-                <div 
-                class="progress-bar__fill" 
-                [style.width.%]="((proximoPartido()?.convocados?.length || 0) / totalJugadores()) * 100">
+                <div
+                class="progress-bar__fill"
+                [style.width.%]="((proximoPartido()?.convocados?.length || 0) / (totalJugadores() || 1)) * 100">
                 </div>
             </div>
+
+            <ng-container *ngIf="resumenConvocatoria() as r">
+              <div class="conv-posiciones">
+                <span class="conv-chip"><b>{{ r.porPosicion.POR }}</b> POR</span>
+                <span class="conv-chip"><b>{{ r.porPosicion.DEF }}</b> DEF</span>
+                <span class="conv-chip"><b>{{ r.porPosicion.CEN }}</b> CEN</span>
+                <span class="conv-chip"><b>{{ r.porPosicion.DEL }}</b> DEL</span>
+              </div>
+
+              <div class="conv-estado conv-estado--alerta" *ngIf="r.titularesNoDisponibles > 0">
+                <i class="pi pi-exclamation-triangle"></i>
+                {{ r.titularesNoDisponibles }} titular{{ r.titularesNoDisponibles > 1 ? 'es' : '' }} no disponible{{ r.titularesNoDisponibles > 1 ? 's' : '' }}
+              </div>
+              <div class="conv-estado conv-estado--ok" *ngIf="r.titularesNoDisponibles === 0 && r.total > 0">
+                <i class="pi pi-check-circle"></i> Once disponible
+              </div>
+              <p class="conv-detalle" *ngIf="r.convocadosNoDisponibles > 0">
+                {{ r.convocadosNoDisponibles }} convocado{{ r.convocadosNoDisponibles > 1 ? 's' : '' }} con baja o cansado{{ r.convocadosNoDisponibles > 1 ? 's' : '' }}
+              </p>
+            </ng-container>
         </div>
 
         <div class="card card--resultados">

@@ -780,3 +780,46 @@
   margin-top: 0.5rem;
   color: #ef4444;
 }
+
+/* CONVOCATORIA */
+
+.conv-posiciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.conv-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  background-color: var(--color-principal);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.72rem;
+  color: var(--text-color-secondary);
+}
+
+.conv-chip b {
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.conv-estado {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.conv-estado--ok { color: var(--color-accent); }
+.conv-estado--alerta { color: #ef4444; }
+
+.conv-detalle {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-color-secondary);
+}

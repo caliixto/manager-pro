@@ -29,7 +29,8 @@
   [esLocal]="true"
   [nombrePropio]="nombreEquipoPropio"
   [nombreRival]="live.rival()"
-  (resuelto)="live.revelar($event)" />
+  (resuelto)="live.revelar($event)" 
+  [detener]="live.finalizado()"/>
 
   <div class="feed-comentarios">
     <div *ngFor="let evento of live.eventosMostrados().slice().reverse()" class="evento-item">
@@ -47,9 +48,7 @@
     </div>
   </div>
 
-  <!--HAY QUE MIRAR QUE EL PARTIDO YA SEA PRIMERA O SEGUNDA PARTE NO SIEMPRE TERMINE CON UN TIRO A PORTERTIA
-  ESTARIA BIEN TAMBIEN  QUE EN CONVOCATORIA NO SOLO SE VIERA UNA LINEA VERDE CON LOS JUGADORES
-  SI NO QUE SE VIERA ALGO MAS SABES-->
+  
 
   <!-- Plantilla reutilizable de la tabla de estadísticas -->
   <ng-template #tablaEstadisticas let-stats="stats" let-nombrePropio="nombrePropio" let-nombreRival="nombreRival">
