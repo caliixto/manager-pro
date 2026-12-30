@@ -1,12 +1,14 @@
 .app-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
 }
 
 .app-body {
   display: flex;
   flex: 1;
+  min-width: 0;
 }
 
 .app-content {
@@ -16,11 +18,16 @@
   margin-top: 70px;
   padding: 2rem 2.5rem;
   overflow-y: auto;
+  overflow-x: clip;
 }
 
 @media (max-width: 768px) {
   .app-body {
     flex-direction: column;
+  }
+
+  app-sidebar {
+    display: none;
   }
 
   .app-content {
