@@ -181,3 +181,35 @@
 .fila-clicable:hover {
   background: rgba(255, 255, 255, 0.03);
 }
+
+@media (max-width: 768px) {
+  .plantilla-page {
+    padding: 0;
+  }
+
+  .plantilla-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .plantilla-table th,
+  .plantilla-table td {
+    padding: 0.6rem 0.5rem;
+    font-size: 0.85rem;
+  }
+
+  /* Escondemos Edad, Estado físico, Goles, Amarillas, Rojas y Acciones */
+  .plantilla-table th:nth-child(n + 5),
+  .plantilla-table td:nth-child(n + 5) {
+    display: none;
+  }
+
+  .player-avatar-img {
+    width: 32px;
+    height: 32px;
+  }
+
+  .position-badge {
+    padding: 0.15rem 0.45rem;
+    font-size: 0.7rem;
+  }
+}

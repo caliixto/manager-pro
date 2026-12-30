@@ -119,11 +119,6 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 768px) {
-  .layout__header {
-    height: 60px;
-  }
-}
 
 .notificaciones-wrapper {
   position: relative;
@@ -214,4 +209,51 @@
 .btn-reclamar:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .layout__header {
+    height: 64px;
+    padding: 0.4rem 0.9rem;
+  }
+
+  .manager {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .img__logo {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+
+  .manager span {
+    font-size: 0.65rem;
+    line-height: 1.1;
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .info {
+    gap: 0.9rem;
+  }
+
+  .monedas-badge {
+    display: flex;
+    align-items: center;
+    margin-right: 0;
+    font-size: 0.85rem;
+  }
+
+  .notificaciones-dropdown {
+    position: fixed;
+    top: 70px;
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+  }
 }

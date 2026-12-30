@@ -491,65 +491,62 @@
   display: contents;
 }
 
-
 @media (max-width: 768px) {
-  .layout {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    justify-content: space-around;
-    padding: 0.75rem 0;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    order: 2; /* la manda al final visualmente, aunque esté antes en el HTML */
-    z-index: 50;
-  }
-
-  .sidebar__logo {
-    display: none; /* el logo no suele ir en la barra inferior */
-  }
-
-  .sidebar__nav {
-    flex-direction: row;
-    gap: 0;
-    width: 100%;
-    justify-content: space-around;
-  }
-
   .content {
-    padding-bottom: 5rem; /* deja hueco para que la barra inferior no tape contenido */
+    padding: 0;
   }
-}
 
-@media (max-width: 768px) {
+  .content__title {
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+  }
+
+  .btn-simular {
+    width: 100%;
+    justify-content: center;
+    padding: 0.9rem 1rem;
+    font-size: 1rem;
+  }
+
   .dashboard-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
     grid-template-areas:
       "convocatoria"
       "resultados"
       "pizarra"
+      "rival"
       "balance"
-      "rendimiento"
-      "rival";
-  }
-
-  .dashboard-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem; /* Asegúrate de usar 'rem' o '%' y no píxeles fijos grandes */
-    padding: 1rem; /* Asegúrate de que el padding del contenedor no empuje hacia afuera */
+      "rendimiento";
+    gap: 0.85rem;
     width: 100%;
   }
 
-  /* Asegura que los hijos no sobresalgan */
-  .dashboard-grid > div {
-    width: 100%;
-    min-width: 0; /* Esto es vital para que los elementos dentro de un grid se encojan */
+  .card {
+    min-width: 0;
+    padding: 1rem;
+    overflow: hidden;
+  }
+
+  .card__badge {
+    font-size: 0.8rem;
+  }
+
+  /* Resultados: ocupan todo el ancho, repartidos por igual y con salto de línea si hicieran falta */
+  .results-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 0.5rem;
+  }
+
+  .result-circle {
+    width: 36px;
+    height: 36px;
+    font-size: 0.9rem;
+  }
+
+  .pitch-svg {
+    max-width: 300px;
   }
 }
 

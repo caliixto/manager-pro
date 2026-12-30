@@ -246,19 +246,62 @@
 }
 
 /* Responsive: móvil */
-@media (max-width: 600px) {
-  .clasificacion-table {
-    font-size: 0.75rem;
-  }
-  .equipo-escudo {
-    width: 18px;
-    height: 18px;
+@media (max-width: 768px) {
+  .clasificacion-page {
+    padding: 0;
   }
 
-  .partidos-grid {
-    grid-template-columns: 1fr;
+  .clasificacion-table-wrapper {
+    padding: 0.4rem;
   }
-  .equipo-nombre {
-    font-size: 0.75rem;
+
+  .clasificacion-table {
+    table-layout: fixed;
+    width: 100%;
+    font-size: 0.78rem;
+  }
+
+  .clasificacion-table th,
+  .clasificacion-table td {
+    padding: 0.5rem 0.2rem;
+  }
+
+  /* Escondemos PE, PP, GF y GC */
+  .clasificacion-table th:nth-child(5),
+  .clasificacion-table td:nth-child(5),
+  .clasificacion-table th:nth-child(6),
+  .clasificacion-table td:nth-child(6),
+  .clasificacion-table th:nth-child(7),
+  .clasificacion-table td:nth-child(7),
+  .clasificacion-table th:nth-child(8),
+  .clasificacion-table td:nth-child(8) {
+    display: none;
+  }
+
+  .clasificacion-table th:nth-child(1),
+  .clasificacion-table td:nth-child(1) { width: 26px; }
+  .clasificacion-table th:nth-child(3),
+  .clasificacion-table td:nth-child(3),
+  .clasificacion-table th:nth-child(4),
+  .clasificacion-table td:nth-child(4) { width: 32px; }
+  .clasificacion-table th:nth-child(9),
+  .clasificacion-table td:nth-child(9) { width: 36px; }
+  .clasificacion-table th:nth-child(10),
+  .clasificacion-table td:nth-child(10) { width: 38px; }
+
+  .equipo-cell {
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .equipo-cell span {
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .equipo-escudo {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
   }
 }

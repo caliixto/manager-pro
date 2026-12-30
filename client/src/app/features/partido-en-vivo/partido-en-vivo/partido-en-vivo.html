@@ -1,13 +1,13 @@
 <div class="partido-live-container">
 
+  @if (live.avisoAnadido(); as extra) {
+       <div class="aviso-anadido">+{{ extra }} min añadidos</div>
+    }
   <div class="marcador-header">
     <div class="equipo">
       <img [src]="escudoPropio" class="escudo-marcador" [alt]="nombreEquipoPropio">
       <span class="equipo-nombre">{{ nombreEquipoPropio }}</span>
     </div>
-    @if (live.avisoAnadido(); as extra) {
-       <div class="aviso-anadido">+{{ extra }} min añadidos</div>
-    }
     <div class="marcador-central">
       <div class="marcador-numeros">
         <span>{{ live.golesPropios() }}</span>
@@ -46,6 +46,10 @@
       <span class="evento-texto">{{ evento.descripcion }}</span>
     </div>
   </div>
+
+  <!--HAY QUE MIRAR QUE EL PARTIDO YA SEA PRIMERA O SEGUNDA PARTE NO SIEMPRE TERMINE CON UN TIRO A PORTERTIA
+  ESTARIA BIEN TAMBIEN  QUE EN CONVOCATORIA NO SOLO SE VIERA UNA LINEA VERDE CON LOS JUGADORES
+  SI NO QUE SE VIERA ALGO MAS SABES-->
 
   <!-- Plantilla reutilizable de la tabla de estadísticas -->
   <ng-template #tablaEstadisticas let-stats="stats" let-nombrePropio="nombrePropio" let-nombreRival="nombreRival">

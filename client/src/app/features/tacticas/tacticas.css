@@ -294,3 +294,51 @@
   margin-right: 4px;
   border-width: 1px;
 }
+
+@media (max-width: 768px) {
+  .tacticas-container {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 0;
+  }
+
+  .tacticas-campo-wrapper {
+    width: 100%;
+  }
+
+  .campo-futbol {
+    max-width: 420px;
+    max-height: none;
+  }
+
+  .jugador-avatar {
+    width: 34px;
+    height: 34px;
+  }
+
+  .jugador-nombre-campo {
+    font-size: 10px;
+    max-width: 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .badge-resistencia {
+    min-width: 17px;
+    height: 17px;
+    font-size: 9px;
+  }
+
+  .banquillo-panel {
+    width: 100%;
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .banquillo-lista {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+}

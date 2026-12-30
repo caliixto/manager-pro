@@ -68,16 +68,19 @@
 
 @media (max-width: 768px) {
   .sidebar {
-    position: fixed;
+    top: auto;
     bottom: 0;
     left: 0;
-    top: auto;
-    height: auto;
     width: 100%;
+    height: auto;
     flex-direction: row;
+    align-items: center;
     justify-content: space-around;
-    padding: 0.75rem 0;
-    z-index: 50;
+    gap: 0;
+    padding: 0.5rem 0.25rem calc(0.5rem + env(safe-area-inset-bottom));
+    border-right: none;
+    border-top: 1px solid var(--color-border);
+    overflow: visible;
   }
 
   .sidebar__logo {
@@ -91,7 +94,21 @@
     gap: 0;
   }
 
+  .nav__item {
+    flex: 1;
+    min-width: 0;
+    gap: 0.2rem;
+  }
+
+  .nav__item i {
+    font-size: 1.3rem;
+  }
+
   .nav__item span {
-    font-size: 0.6rem;
+    font-size: 0.55rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
