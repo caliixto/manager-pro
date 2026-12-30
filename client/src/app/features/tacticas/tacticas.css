@@ -29,7 +29,7 @@
   select {
     background: #272C30;
     color: white;
-    border: 1px solid rgba(255,255,255,0.15);
+    border: 1px solid rgba(255, 255, 255, 0.15);
     border-radius: 8px;
     padding: 8px 14px;
     font-weight: 600;
@@ -89,7 +89,7 @@
   font-size: 12px;
   font-weight: 500;
   color: white;
-  text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
   margin-top: 2px;
 }
@@ -104,6 +104,7 @@
   padding: 12px;
   max-height: 65vh;
   overflow-y: auto;
+  box-sizing: border-box;
 
   h3 {
     color: white;
@@ -122,14 +123,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: rgba(255,255,255,0.05);
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.05);
   border-radius: 6px;
   padding: 6px 8px;
   cursor: pointer;
   transition: background 0.15s ease;
 
   &:hover {
-    background: rgba(255,255,255,0.1);
+    background: rgba(255, 255, 255, 0.1);
   }
 }
 
@@ -143,6 +145,7 @@
 .jugador-banquillo-info {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -156,7 +159,7 @@
 }
 
 .jugador-banquillo-posicion {
-  color: rgba(255,255,255,0.5);
+  color: rgba(255, 255, 255, 0.5);
   font-size: 10px;
 }
 
@@ -172,7 +175,7 @@
 .jugador-en-campo.seleccionado .jugador-avatar {
   border-color: #facc15; /* Amarillo */
   border-width: 3px;
-  box-shadow: 
+  box-shadow:
     0 0 0 4px rgba(250, 204, 21, 0.5),
     0 0 20px 6px rgba(250, 204, 21, 0.6);
 }
@@ -188,7 +191,6 @@
   border: 1px solid #facc15;
 }
 
-
 /* Jugadores compatibles EN EL CAMPO (Cian brillante con pulso fuerte) */
 .jugador-en-campo.compatible {
   z-index: 5; /* Para que el halo no quede tapado por jugadores cercanos */
@@ -197,7 +199,7 @@
 .jugador-en-campo.compatible .jugador-avatar {
   border-color: #22d3ee; /* Cian, contrasta fuerte contra el verde */
   border-width: 3px;
-  box-shadow: 
+  box-shadow:
     0 0 0 4px rgba(34, 211, 238, 0.5),
     0 0 20px 6px rgba(34, 211, 238, 0.6); /* Halo más ancho y luminoso */
   animation: pulso-campo 1s infinite;
@@ -214,17 +216,17 @@
   border: 1px solid #22d3ee;
 }
 
-
 /* Animaciones */
 @keyframes pulso-campo {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.15); }
 }
 
-/*Resistencia*/
+/* Resistencia */
 
 .avatar-wrapper {
   position: relative;
+  flex-shrink: 0;
 }
 
 .badge-resistencia {
@@ -247,6 +249,7 @@
 /* En el banquillo, el badge no va sobre el avatar sino al final de la fila */
 .jugador-banquillo .badge-resistencia {
   position: static;
+  flex-shrink: 0;
   margin-left: auto;
   border: none;
 }
@@ -334,11 +337,26 @@
     width: 100%;
     max-height: none;
     overflow-y: visible;
+    box-sizing: border-box;
   }
 
   .banquillo-lista {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
+  }
+
+  .jugador-banquillo {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .jugador-avatar-pequeno {
+    width: 24px;
+    height: 24px;
+  }
+
+  .jugador-banquillo-nombre {
+    font-size: 11px;
   }
 }
