@@ -71,8 +71,10 @@
     top: auto;
     bottom: 0;
     left: 0;
+    right: 0;
     width: 100%;
     height: auto;
+    min-height: 0;
     flex-direction: row;
     align-items: center;
     justify-content: space-around;
@@ -81,9 +83,11 @@
     border-right: none;
     border-top: 1px solid var(--color-border);
     overflow: visible;
+    overflow-y: visible;
   }
 
-  .sidebar__logo {
+  .sidebar__logo,
+  .img__logo {
     display: none;
   }
 
