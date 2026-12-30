@@ -2,26 +2,34 @@
 
   <div class="marcador-header">
     <div class="equipo">
+      <img [src]="escudoPropio" class="escudo-marcador" [alt]="nombreEquipoPropio">
       <span class="equipo-nombre">{{ nombreEquipoPropio }}</span>
     </div>
+    @if (live.avisoAnadido(); as extra) {
+       <div class="aviso-anadido">+{{ extra }} min añadidos</div>
+    }
     <div class="marcador-central">
       <div class="marcador-numeros">
         <span>{{ live.golesPropios() }}</span>
         <span class="separador">-</span>
         <span>{{ live.golesRival() }}</span>
       </div>
-      <div class="crono" [class.parpadeo]="live.reproduciendo()">{{ live.minutoActual() }}'</div>
+      <div class="crono" [class.parpadeo]="live.reproduciendo()">{{ live.minutoTexto() }}'</div>
     </div>
     <div class="equipo">
       <span class="equipo-nombre">{{ live.rival() }}</span>
+      <img [src]="live.escudoRival()" class="escudo-marcador" [alt]="live.rival()">
     </div>
   </div>
 
   <app-campo-en-vivo
-  [eventos]="live.eventosMostrados()"
-  [finalizado]="live.finalizado()"
+  [eventos]="live.eventosAnunciados()"
+  [finalizado]="live.relojTerminado()"
   [enDescanso]="live.enDescanso()"
-  [esLocal]="true" />
+  [esLocal]="true"
+  [nombrePropio]="nombreEquipoPropio"
+  [nombreRival]="live.rival()"
+  (resuelto)="live.revelar($event)" />
 
   <div class="feed-comentarios">
     <div *ngFor="let evento of live.eventosMostrados().slice().reverse()" class="evento-item">

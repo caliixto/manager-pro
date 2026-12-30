@@ -1,4 +1,5 @@
-import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, effect, inject, input, computed, signal, output, untracked } from '@angular/core';
+import { COLOR_PORTERO_PROPIO, COLOR_PORTERO_RIVAL, elegirEquipaciones, equipacionDe } from '../Equipaciones';
 import { FORMACIONES } from '../formaciones';
 import { TacticaService } from '../tactica';
 import { Ancla, Guion, MotorPartido, Rol, W, H } from '../motor-partido';
@@ -20,6 +21,8 @@ export interface FichaVista {
   y: number;
   tarjeta: 'amarilla' | 'roja' | null;
   fuera: boolean;
+  relleno: string;
+  borde: string;
 }
 
 const PASO = 1 / 60;      // paso fijo de simulación (segundos)
@@ -37,8 +40,23 @@ export class CampoEnVivo {
   enDescanso = input(false);
   esLocal = input(true);
 
+  /** Nombres de los clubs: de ahí salen los colores de las fichas. */
+  nombrePropio = input('');
+  nombreRival = input('');
+
+  kits = computed(() => elegirEquipaciones(
+    equipacionDe(this.nombrePropio() || 'propio'),
+    equipacionDe(this.nombreRival() || 'rival'),
+  ));
+
   readonly W = W;
   readonly H = H;
+
+  /** Falta sin tarjeta: el juego se para. El padre puede añadirla al resumen. */
+  /** El evento ya ha ocurrido en el campo: el padre puede enseñarlo en el marcador y el resumen. */
+  resuelto = output<EventoVivo>();
+
+  falta = output<{ equipo: 'propio' | 'rival'; jugador: string }>();
 
   fichas = signal<FichaVista[]>([]);
   balon = signal({ x: W / 2, y: H / 2 });
@@ -53,12 +71,12 @@ export class CampoEnVivo {
   private acumulado = 0;
   private procesados = 0;
   private timerAviso: ReturnType<typeof setTimeout> | null = null;
-  private cola: ({ tipo: Guion['tipo']; equipo: 0 | 1; tirador: number | null; texto: string }
-                | { tipo: 'tarjeta'; color: 'amarilla' | 'roja'; equipo: 0 | 1; ofensor: number | null; texto: string })[] = [];
-  private tarjetasPendientes: { color: 'amarilla' | 'roja'; texto: string }[] = [];
+  private cola: ({ tipo: Guion['tipo']; equipo: 0 | 1; tirador: number | null; texto: string; ev: EventoVivo }
+                | { tipo: 'tarjeta'; color: 'amarilla' | 'roja'; equipo: 0 | 1; ofensor: number | null; texto: string; ev: EventoVivo })[] = [];
+  private tarjetasPendientes: { color: 'amarilla' | 'roja'; texto: string; ev: EventoVivo }[] = [];
   private descansoPrevio = false;
   private propioEsEq0 = true;
-  private textoPendiente: string[] = [];
+  private textoPendiente: { texto: string; ev: EventoVivo }[] = [];
 
   constructor(private tactica: TacticaService) {
     inject(DestroyRef).onDestroy(() => this.parar());
@@ -116,23 +134,32 @@ export class CampoEnVivo {
 
     // el aviso de gol sale cuando el balón entra, no cuando llega el evento
     this.motor.alResolver = g => {
-      const texto = this.textoPendiente.shift();
-      if (g.tipo === 'gol' && texto) this.mostrarAviso(texto);
+      const p = this.textoPendiente.shift();
+      if (!p) return;
+      if (g.tipo === 'gol') this.mostrarAviso(p.texto);
+      this.resuelto.emit(p.ev);
     };
 
     // la tarjeta aparece cuando el árbitro para el juego tras la falta
-    this.motor.alFalta = (ofensorId: number) => {
+    this.motor.alFalta = (ofensorId: number, _forzada: boolean, dirigida: boolean) => {
+      if (!dirigida) {
+        const m = this.meta[ofensorId];
+        this.falta.emit({ equipo: m.propio ? 'propio' : 'rival', jugador: m.etiqueta || `nº ${m.numero}` });
+        return;
+      }
       const t = this.tarjetasPendientes.shift();
       if (!t) return;
       this.tarjetas.set(ofensorId, t.color);
       if (t.color === 'roja') this.motor!.expulsar(ofensorId);
       this.mostrarAviso(t.texto);
+      this.resuelto.emit(t.ev);
     };
 
     // lo que ya había ocurrido antes de montar el campo no se reproduce
-    this.procesados = this.eventos().length;
+    this.procesados = 0;
 
     this.publicar();
+    this.procesarEventos(this.eventos());
     this.ultimo = 0;
     this.raf = requestAnimationFrame(t => this.bucle(t));
   }
@@ -155,9 +182,12 @@ export class CampoEnVivo {
     if (!this.motor.ocupado && this.cola.length) {
       const c = this.cola.shift()!;
       if (c.tipo === 'tarjeta') {
-        if (this.motor.dirigirFalta(c.equipo, c.ofensor)) this.tarjetasPendientes.push({ color: c.color, texto: c.texto });
+        if (this.motor.dirigirFalta(c.equipo, c.ofensor)) this.tarjetasPendientes.push({ color: c.color, texto: c.texto, ev: c.ev });
+        else this.resuelto.emit(c.ev);
       } else if (this.motor.dirigir(c.tipo, c.equipo, c.tirador)) {
-        this.textoPendiente.push(c.texto);
+        this.textoPendiente.push({ texto: c.texto, ev: c.ev });
+      } else {
+        this.resuelto.emit(c.ev);
       }
     }
 
@@ -168,10 +198,12 @@ export class CampoEnVivo {
     this.descansoPrevio = descanso;
 
     // al terminar el partido se deja acabar la jugada en curso
-    const acabado = this.finalizado() && !this.motor.ocupado && this.cola.length === 0;
+    const acabado = this.finalizado() && !this.motor.jugadaEnCurso && this.cola.length === 0;
     const pausado = this.enDescanso() || acabado;
     if (!pausado) {
-      this.acumulado += dt;
+      // tras el pitido final, las jugadas que quedan se juegan más deprisa
+      const rapido = this.finalizado() && (this.cola.length > 0 || this.motor.jugadaEnCurso) ? 1.6 : 1;
+      this.acumulado += dt * rapido;
       while (this.acumulado >= PASO) {
         this.motor.step(PASO);
         this.acumulado -= PASO;
@@ -183,7 +215,12 @@ export class CampoEnVivo {
   private publicar() {
     const m = this.motor;
     if (!m) return;
-    this.fichas.set(m.jugadores.map(j => ({
+    const kits = this.kits();
+    this.fichas.set(m.jugadores.map(j => {
+      const propio = this.meta[j.id].propio;
+      const kit = propio ? kits.propio : kits.rival;
+      const portero = j.rol === 'POR';
+      return {
       id: j.id,
       propio: this.meta[j.id].propio,
       numero: this.meta[j.id].numero,
@@ -192,7 +229,11 @@ export class CampoEnVivo {
       y: j.y,
       tarjeta: this.tarjetas.get(j.id) ?? null,
       fuera: j.fuera,
-    })));
+      relleno: portero ? (propio ? COLOR_PORTERO_PROPIO : COLOR_PORTERO_RIVAL)
+                       : (kit.patron === 'liso' ? kit.c1 : `url(#kit-${propio ? 'p' : 'r'})`),
+      borde: portero ? '#ffffff' : kit.c2,
+      };
+    }));
     this.balon.set({ x: m.balon.x, y: m.balon.y });
   }
 
@@ -204,25 +245,34 @@ export class CampoEnVivo {
     this.procesados = evs.length;
 
     for (const ev of nuevos) {
-            if (ev.tipo === 'amarilla' || ev.tipo === 'roja') {
+      if (ev.tipo === 'amarilla' || ev.tipo === 'roja') {
         const propio = ev.equipo !== 'rival';
         const eq = (propio === this.propioEsEq0 ? 0 : 1) as 0 | 1;
         this.cola.push({
           tipo: 'tarjeta', color: ev.tipo, equipo: eq,
           ofensor: propio ? (this.nombres.get(ev.jugador) ?? null) : null,
-          texto: `${ev.tipo === 'roja' ? '🟥' : '🟨'} ${ev.jugador}`,
+          texto: `${ev.tipo === 'roja' ? '🟥' : '🟨'} ${ev.jugador}`, ev,
         });
       } else if (ev.tipo === 'gol' || ev.tipo === 'parada' || ev.tipo === 'remate_fuera') {
         const propio = ev.equipo !== 'rival';
         const eq = (propio === this.propioEsEq0 ? 0 : 1) as 0 | 1;
         // si el que remata no es de tu equipo, el motor elige un delantero
         const tirador = propio ? (this.nombres.get(ev.jugador) ?? null) : null;
-        this.cola.push({ tipo: ev.tipo, equipo: eq, tirador, texto: `⚽ ¡GOL! ${ev.jugador}` });
+        this.cola.push({ tipo: ev.tipo, equipo: eq, tirador, texto: `⚽ ¡GOL! ${ev.jugador}`, ev });
+      } else {
+        this.resuelto.emit(ev);      // lo que no se dibuja en el campo se muestra ya
       }
     }
 
-    // si se acumulan, el relleno (paradas y remates fuera) se descarta; los goles nunca
-    if (this.cola.length > 2) this.cola = this.cola.filter(c => c.tipo === 'gol' || c.tipo === 'tarjeta');
+    // si se acumulan, el relleno (paradas y remates fuera) se descarta; los goles y tarjetas nunca
+    if (this.cola.length > 2) {
+      const quedan: typeof this.cola = [];
+      for (const c of this.cola) {
+        if (c.tipo === 'gol' || c.tipo === 'tarjeta') quedan.push(c);
+        else this.resuelto.emit(c.ev);
+      }
+      this.cola = quedan;
+    }
   }
 
   private mostrarAviso(texto: string) {

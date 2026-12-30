@@ -8,7 +8,7 @@ export type Rol = 'POR' | 'DEF' | 'CEN' | 'DEL';
 
 // Posición base de cada jugador, en la perspectiva de su equipo:
 // u: 0 = su propia portería, 1 = la portería rival. v: 0..1 de lado a lado.
-export interface Ancla { u: number; v: number; rol: Rol; }
+export interface Ancla { u: number; v: number; rol: Rol; ata?: number; pas?: number; def?: number; vel?: number; por?: number; }
 
 export interface Jug {
   id: number;            // 0..10 equipo 0, 11..21 equipo 1
@@ -21,6 +21,7 @@ export interface Jug {
   vx: number;
   vy: number;
   velMax: number;
+  ata: number; pas: number; def: number; vel: number; por: number;   // atributos 0..100
   fuera: boolean;        // expulsado
   aturdido: number;      // segundos sin poder disputar el balón
 }
@@ -70,7 +71,9 @@ export interface Falta {
 
 export class MotorPartido {
   falta: Falta | null = null;
-  alFalta: ((ofensorId: number, forzada: boolean) => void) | null = null;
+  alFalta: ((ofensorId: number, forzada: boolean, dirigida: boolean) => void) | null = null;
+  private faltaDirigida = true;
+  private ultimaFalta = 0;
   private victima: number | null = null;
   guion: Guion | null = null;
   alResolver: ((g: Guion) => void) | null = null;
@@ -82,7 +85,12 @@ export class MotorPartido {
   posesion: 0 | 1 = 0;
   t = 0;
 
+  /** true: los goles nacen del juego (simulación). false: los dirige el servidor (visor). */
+  autonomo = false;
+  marcador = [0, 0];
   stats = {
+    tiros: [0, 0],
+    alPuerta: [0, 0],
     pases: [0, 0],
     intercepciones: [0, 0],
     robos: [0, 0],
@@ -104,7 +112,8 @@ export class MotorPartido {
         this.jugadores.push({
           id: eq * 11 + i, equipo: eq as 0 | 1, rol: a.rol, u: a.u, v: a.v,
           x, y, vx: 0, vy: 0,
-          velMax: velBase * (0.94 + this.rnd() * 0.12),
+          ata: a.ata ?? 60, pas: a.pas ?? 60, def: a.def ?? 60, vel: a.vel ?? 60, por: a.por ?? 60,
+          velMax: velBase * (0.94 + this.rnd() * 0.12) * (0.9 + 0.2 * (a.vel ?? 60) / 100),
           fuera: false, aturdido: 0,
         });
       });
@@ -114,7 +123,7 @@ export class MotorPartido {
       x: W / 2, y: H / 2, vx: 0, vy: 0, estado: 'suelto',
       dueno: null, receptor: null, destino: { x: W / 2, y: H / 2 }, vel: 0, tiro: null,
     };
-    this.prepararSaque(0, 3);
+    this.prepararSaque(0, 2);
   }
 
   // ---------- API ----------
@@ -145,7 +154,7 @@ export class MotorPartido {
       else if (o && b0.estado === 'conducido' && b0.dueno !== null &&
                this.jugadores[b0.dueno].equipo !== f.equipo && dist(o, this.jugadores[b0.dueno]) < 28) {
         this.ejecutarFalta(false);
-      } else if (f.t > 25) this.ejecutarFalta(true);
+      } else if (f.t > 15) this.ejecutarFalta(true);
     }
     for (const j of this.jugadores) if (j.aturdido > 0) j.aturdido = Math.max(0, j.aturdido - dt);
 
@@ -202,6 +211,7 @@ export class MotorPartido {
     }
     if (o === null) return false;
     this.falta = { equipo, ofensor: o, t: 0 };
+    this.faltaDirigida = true;
     return true;
   }
 
@@ -218,8 +228,12 @@ export class MotorPartido {
     b.estado = 'parado'; b.vx = b.vy = 0; b.dueno = null; b.tiro = null;
     this.pausa = 2.5;
     this.pendiente = { tipo: 'libre', equipo: rival };
-    this.alFalta?.(ofensor, forzada);
+    this.alFalta?.(ofensor, forzada, this.faltaDirigida);
+    this.ultimaFalta = this.t;
   }
+
+  /** Hay una jugada en marcha que cuenta (no vale el balón parado tras un gol). */
+  get jugadaEnCurso(): boolean { return !!this.guion || !!this.falta || !!this.balon.tiro; }
 
   get ocupado(): boolean { return !!this.guion || !!this.falta || this.balon.estado === 'parado' || !!this.balon.tiro; }
 
@@ -495,7 +509,7 @@ export class MotorPartido {
         if (b.tiro) break;
         if (j.fuera || j.equipo === this.posesion || j.aturdido > 0) continue;
         if (dist(j, b) < 22) {
-          const tasa = (j.rol === 'DEL' ? 2.0 : 3.5) * this.factorDefensa(j.equipo, 'defiende');
+          const tasa = (j.rol === 'DEL' ? 2.0 : 3.5) * this.factorDefensa(j.equipo, 'defiende') * (0.6 + 0.8 * j.def / 100);
           if (this.rnd() < 1 - Math.exp(-tasa * dt)) {
             this.stats.intercepciones[j.equipo]++;
             this.tomarControl(j.id);
@@ -571,6 +585,9 @@ export class MotorPartido {
       }
     }
 
+    // tiro autónomo (sin jugada dirigida): el resultado nace de lo que pasa
+    if (this.autonomo && !this.guion && !this.falta && this.decideTiro(j, presionado)) return;
+
     const opciones = this.evaluarPases(j, presionado);
     const mejor = opciones[0];
     const ballU = uDe(j.equipo, j.x);
@@ -631,9 +648,11 @@ export class MotorPartido {
     const dd = dist(j, k);
     const vel = 300 + Math.min(dd, 360) * 0.4;
     const t = dd / vel;
+    const sigma = ((110 - j.pas) / 100) * dd * 0.12;
+    const gauss = () => (this.rnd() + this.rnd() + this.rnd() - 1.5) * 1.6;
     b.destino = {
-      x: clamp(k.x + k.vx * t, 30, W - 30),
-      y: clamp(k.y + k.vy * t, 30, H - 30),
+      x: clamp(k.x + k.vx * t + gauss() * sigma, 30, W - 30),
+      y: clamp(k.y + k.vy * t + gauss() * sigma, 30, H - 30),
     };
     b.estado = 'vuelo';
     b.dueno = null;
@@ -648,10 +667,22 @@ export class MotorPartido {
     const b = this.balon;
     if (b.estado !== 'conducido' || b.dueno === null) return;
     const o = this.jugadores[b.dueno];
+    // faltas normales (sin tarjeta): contacto en la disputa y al menos 8 s desde la última
+    if (!this.ocupado && this.t - this.ultimaFalta > 8) {
+      for (const k of this.jugadores) {
+        if (k.fuera || k.equipo === o.equipo || k.aturdido > 0 || k.rol === 'POR') continue;
+        if (dist(k, o) < 26 && this.rnd() < 1 - Math.exp(-0.45 * dt)) {
+          this.falta = { equipo: k.equipo, ofensor: k.id, t: 0 };
+          this.faltaDirigida = false;
+          this.ejecutarFalta(false);
+          return;
+        }
+      }
+    }
     for (const k of this.jugadores) {
       if (k.fuera || k.equipo === o.equipo || k.aturdido > 0) continue;
       if (dist(k, o) < 24) {
-        const tasa = (k.rol === 'DEL' ? 0.7 : 1.1) * this.factorDefensa(k.equipo, 'roba');
+        const tasa = (k.rol === 'DEL' ? 0.7 : 1.1) * this.factorDefensa(k.equipo, 'roba') * (0.6 + 0.8 * k.def / 100) / (0.6 + 0.8 * o.pas / 100);
         if (this.rnd() < 1 - Math.exp(-tasa * dt)) {
           this.stats.robos[k.equipo]++;
           o.aturdido = 1.0;
@@ -703,6 +734,7 @@ export class MotorPartido {
     this.guion = null;
     b.vx = b.vy = 0;
     if (tipo === 'gol') {
+      this.marcador[g.equipo]++;
       b.estado = 'parado'; this.pausa = 4; this.pendiente = { tipo: 'saque', equipo: def };
     } else if (tipo === 'parada') {
       const por = this.jugadores.find(k => k.equipo === def && k.rol === 'POR' && !k.fuera);
@@ -712,5 +744,46 @@ export class MotorPartido {
       b.estado = 'parado'; this.pausa = 1.8; this.pendiente = { tipo: 'puerta', equipo: def };
     }
     this.alResolver?.(g);
+  }
+
+  // ---------- Tiros autónomos ----------
+  private distPorteria(j: Jug): number {
+    const gx = j.equipo === 0 ? W - 25 : 25;
+    return Math.hypot(gx - j.x, H / 2 - j.y);
+  }
+
+  private probGol(j: Jug, presionado: boolean): number {
+    const d = this.distPorteria(j);
+    const por = this.jugadores.find(k => k.equipo !== j.equipo && k.rol === 'POR' && !k.fuera);
+    let xg = 1.5 * Math.exp(-d / 135);
+    xg *= 0.55 + 0.9 * j.ata / 100;
+    xg *= por ? 1.35 - 0.7 * por.por / 100 : 1.6;
+    if (presionado) xg *= 0.7;
+    return clamp(xg, 0.01, 0.55);
+  }
+
+  private decideTiro(j: Jug, presionado: boolean): boolean {
+    if (j.rol === 'POR') return false;
+    const u = uDe(j.equipo, j.x);
+    if (u < 0.60) return false;
+    const d = this.distPorteria(j);
+    const xg = this.probGol(j, presionado);
+    // quiere tirar si la ocasión es buena o si está muy encima de la portería
+    const ganas = xg * 3.5 + 0.12 + (presionado ? 0.15 : 0) + (u > 0.88 ? 0.25 : 0);
+    if (this.rnd() > Math.min(0.9, ganas * 0.9)) return false;
+
+    const r = this.rnd();
+    let tipo: Guion['tipo'];
+    if (r < xg) tipo = 'gol';
+    else {
+      const q = (r - xg) / (1 - xg);
+      const aPuerta = 0.50 + 0.2 * (j.ata - 60) / 100 - (d > 250 ? 0.1 : 0);
+      tipo = q < aPuerta ? 'parada' : 'remate_fuera';
+    }
+    this.guion = { tipo, equipo: j.equipo, tirador: j.id, t: -100 };
+    this.disparar(j);
+    this.stats.tiros[j.equipo]++;
+    if (tipo !== 'remate_fuera') this.stats.alPuerta[j.equipo]++;
+    return true;
   }
 }

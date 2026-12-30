@@ -8,20 +8,21 @@
 .punto { fill: rgba(255, 255, 255, 0.85); }
 .porteria { fill: rgba(255, 255, 255, 0.15); stroke: #fff; stroke-width: 2; }
 
-/* SIN transition: el motor mueve las fichas 60 veces por segundo */
-.ficha { transform-box: fill-box; }
-.chapa { fill: #d63a3a; stroke: #fff; stroke-width: 2; }
-.ficha.rival .chapa { fill: #2f5fd6; }
+/* El color de cada chapa lo pone el componente (equipación del club). Sin transition. */
+.chapa { stroke-width: 3; }
 .ficha.expulsado { opacity: 0.25; }
 
 .num {
   fill: #fff;
-  font: 700 14px sans-serif;
+  font: 700 16px sans-serif;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.65);
+  stroke-width: 3px;
   pointer-events: none;
 }
 .nombre {
   fill: #fff;
-  font: 600 12px sans-serif;
+  font: 600 13.5px sans-serif;
   paint-order: stroke;
   stroke: rgba(0, 0, 0, 0.65);
   stroke-width: 3px;
