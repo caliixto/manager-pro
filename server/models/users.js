@@ -56,6 +56,14 @@ const usersSchema = new Schema({
     enum: ['laliga-1', 'laliga-2'],
     default: 'laliga-1'
   },
+  estrellasEntregadas: {
+    type: Boolean,
+    default: false
+  },
+  version: {
+    type: Number,
+    default: 0
+  },
   createdAt: {
     type: Date,
     default: Date.now

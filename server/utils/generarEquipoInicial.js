@@ -153,56 +153,20 @@ const generarStatsPorPosicion = (posicion) => {
 
 const generarEquipoInicial = async (equipoId, ligaId = 'laliga-1') => {
   const ligaSeleccionada = obtenerLiga(ligaId);
-  const esPrimeraDivision = ligaSeleccionada.division === 1;
 
-  let todosLosJugadores = [];
-
-  if (esPrimeraDivision) {
-    // Con los 4 fijos, igual que ahora
-    const jugadoresFijosGenerados = jugadoresFijos.map((info, index) => ({
-      nombre: info.nombre,
-      posicion: info.posicion,
-      edad: info.edad,
+    const todosLosJugadores = posicionesBase.map((posicion, index) => {
+    const nombreGenerado = generarNombreAleatorio();
+    return {
+      nombre: nombreGenerado,
+      posicion,
+      edad: randomEntre(18, 34),
       dorsal: index + 1,
-      estadoFisico: info.estadoFisico,
-      stats: info.stats,
+      estadoFisico: randomEntre(70, 100),
+      stats: generarStatsPorPosicion(posicion),
       equipo: equipoId,
-      foto: `https://api.dicebear.com/7.x/avataaars/png?seed=${encodeURIComponent(info.nombre)}&gender=male`
-    }));
-
-    const posicionesRestantes = posicionesBase.slice(jugadoresFijos.length);
-    const jugadoresAleatoriosGenerados = posicionesRestantes.map((posicion, index) => {
-      const nombreGenerado = generarNombreAleatorio();
-      return {
-        nombre: nombreGenerado,
-        posicion,
-        edad: randomEntre(18, 34),
-        dorsal: jugadoresFijos.length + index + 1,
-        estadoFisico: randomEntre(70, 100),
-        stats: generarStatsPorPosicion(posicion),
-        equipo: equipoId,
-        foto: `https://api.dicebear.com/7.x/avataaars/png?seed=${encodeURIComponent(nombreGenerado)}&gender=male`
-      };
-    });
-
-    todosLosJugadores = [...jugadoresFijosGenerados, ...jugadoresAleatoriosGenerados];
-
-  } else {
-    // Segunda División: 25 jugadores TODOS random, sin los 4 "regalo"
-    todosLosJugadores = posicionesBase.map((posicion, index) => {
-      const nombreGenerado = generarNombreAleatorio();
-      return {
-        nombre: nombreGenerado,
-        posicion,
-        edad: randomEntre(18, 34),
-        dorsal: index + 1,
-        estadoFisico: randomEntre(70, 100),
-        stats: generarStatsPorPosicion(posicion),
-        equipo: equipoId,
-        foto: `https://api.dicebear.com/7.x/avataaars/png?seed=${encodeURIComponent(nombreGenerado)}&gender=male`
-      };
-    });
-  }
+      foto: `https://api.dicebear.com/7.x/avataaars/png?seed=${encodeURIComponent(nombreGenerado)}&gender=male`
+    };
+  });
 
   const jugadoresCreados = await Jugador.insertMany(todosLosJugadores);
 
@@ -230,6 +194,45 @@ const generarEquipoInicial = async (equipoId, ligaId = 'laliga-1') => {
 
   // Guardamos la liga elegida en el propio usuario, para usarla luego en obtenerNivelRival
   await Users.findByIdAndUpdate(equipoId, { liga: ligaId });
+};
+
+
+/**
+ * Entrega los 4 jugadores estrella. Solo una vez por usuario.
+ * Se llama cuando un usuario de Segunda asciende a Primera.
+ * Devuelve true si los entregó, false si ya los tenía.
+ */
+const entregarJugadoresEstrella = async (userId) => {
+  // Marca atómica: si dos llamadas coinciden, solo una pasa (evita duplicados)
+  const user = await Users.findOneAndUpdate(
+    { _id: userId, estrellasEntregadas: { $ne: true } },
+    { estrellasEntregadas: true }
+  );
+  if (!user) return false;
+
+  // Dorsales libres (la plantilla ya usa del 1 al 25)
+  const existentes = await Jugador.find({ equipo: userId }).select('dorsal');
+  const usados = new Set(existentes.map(j => j.dorsal));
+  let dorsal = 1;
+  const siguienteDorsal = () => {
+    while (usados.has(dorsal)) dorsal++;
+    usados.add(dorsal);
+    return dorsal;
+  };
+
+  const estrellas = jugadoresFijos.map(info => ({
+    nombre: info.nombre,
+    posicion: info.posicion,
+    edad: info.edad,
+    dorsal: siguienteDorsal(),
+    estadoFisico: info.estadoFisico,
+    stats: info.stats,
+    equipo: userId,
+    foto: `https://api.dicebear.com/7.x/avataaars/png?seed=${encodeURIComponent(info.nombre)}&gender=male`
+  }));
+
+  await Jugador.insertMany(estrellas);
+  return true;
 };
 
 const seleccionarTitulares = (jugadoresConvocados) => {
@@ -283,4 +286,4 @@ function obtenerNivelRival(nombreRival, ligaId = 'laliga-1') {
   return liga.NIVEL_RIVALES[nombreRival] ?? 60;
 }
 
-module.exports = { generarEquipoInicial, listar, seleccionarTitulares, puedeJugarPartido, obtenerNivelRival};
+module.exports = { generarEquipoInicial, listar, seleccionarTitulares, puedeJugarPartido, obtenerNivelRival, entregarJugadoresEstrella};

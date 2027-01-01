@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { solicitarResetPassword, confirmarResetPassword } = require("../utils/passwordReset");
 const {generarEquipoInicial} = require ("../utils/generarEquipoInicial");
+const {migrarUsuario, VERSION_ACTUAL} = require ('../utils/migraciones')
 
 
 const registrarUsers = async(req, res)=>{
@@ -23,7 +24,8 @@ const registrarUsers = async(req, res)=>{
             nombrecompleto,
             email,
             password: passwordHash,
-            liga: liga || 'laliga-1'
+            liga: liga || 'laliga-1',
+            version: VERSION_ACTUAL
         });
 
         await user.save();
@@ -54,6 +56,11 @@ const loginUsers = async (req,res) =>{
 
         const passwordCorrecta = await bcrypt.compare(password, emailEncontrado.password);
 
+        try {
+          await migrarUsuario(user._id);
+        } catch (e) {
+          console.error('Error en migración:', e);
+        }
         const token = jwt.sign(
             { id: emailEncontrado._id, email: emailEncontrado.email },
             process.env.JWT_SECRET,
